@@ -10,3 +10,6 @@ demo-results*.html
 result.json
 result.sarif
 *.part
+
+VerdictBench-*/
+assessor-packet*.json

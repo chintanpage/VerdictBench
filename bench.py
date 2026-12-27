@@ -10,7 +10,7 @@ from scoring import metrics, compare_runs
 
 STATES = {"finding", "clear", "fixed"}
 ORDER = ["FAIL", "INCONCLUSIVE", "NOT TESTED", "PASS"]
-VERSION = "0.2.0rc1"
+VERSION = "0.2.0rc2"
 
 
 def fingerprint(data):

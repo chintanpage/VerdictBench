@@ -26,5 +26,22 @@ const read = text => get('file').onchange({target:{files:[{size:text.length,text
   await read(JSON.stringify(bad));
   assert.equal(get('rows').children.length,0);
   assert.match(get('summary').textContent,/Invalid/);
-  console.log('Dashboard import, search, filtering and inconsistent totals checked');
+  const demo = JSON.parse(execFileSync('python',['-c',
+    'from demo import demo; import json; print(json.dumps(demo()))'],{encoding:'utf8'}));
+  await read(JSON.stringify(demo));
+  assert.equal(get('rows').children.length,20);
+  for(const edit of [
+    d=>d.metrics.f1=1, d=>d.metrics.tp++, d=>d.metrics.brier=0,
+    d=>d.comparison.paired.delta_pp=50, d=>d.comparison.changes.regressed.pop(),
+    d=>d.comparison.baseline.inputs.key='other', d=>d.comparison.baseline.metrics.coverage=0,
+    d=>d.comparison.state_agreement=0, d=>d.metrics.unsupported_fixes=0
+  ]) {
+    const tampered=JSON.parse(JSON.stringify(demo));
+    edit(tampered);
+    await read(JSON.stringify(tampered));
+    assert.equal(get('rows').children.length,0);
+    assert.match(get('summary').textContent,/Invalid/);
+    assert.equal(get('html').disabled,true);
+  }
+  console.log('Dashboard import, filtering, paired results and edited summaries checked');
 })().catch(error => {console.error(error);process.exitCode=1});

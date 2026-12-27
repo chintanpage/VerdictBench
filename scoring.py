@@ -50,4 +50,21 @@ def compare_runs(previous, current):
         else:
             changes["changed"].append(key)
     current["comparison"] = dict(baseline=previous, changes=changes,
-                                 state_agreement=ratio(same, len(keys)))
+                                 state_agreement=ratio(same, len(keys)),
+                                 paired=paired_passes(old, new))
+
+
+def paired_passes(old, new):
+    """Pair expected cases only. Unexpected IDs still affect the overall verdict."""
+    expected = {k for k, row in old.items() if row["expected"] is not None}
+    if expected != {k for k, row in new.items() if row["expected"] is not None}:
+        raise ValueError("Expected case IDs changed between reports")
+    counts = dict(both_pass=0, gained=0, lost=0, neither_pass=0)
+    for key in expected:
+        a = old[key]["status"] == "PASS"
+        b = new[key]["status"] == "PASS"
+        field = ("both_pass" if b else "lost") if a else ("gained" if b else "neither_pass")
+        counts[field] += 1
+    return dict(expected=len(expected), **counts,
+                delta_pp=ratio(100 * (counts["gained"] - counts["lost"]), len(expected)),
+                extra_before=len(old) - len(expected), extra_after=len(new) - len(expected))

@@ -10,7 +10,7 @@ Use a topic branch from the current development branch. Keep the evaluator offli
 4. Document changes to denominators, evidence rules, input limits, exit codes and compatibility. Distinguish actual results from targets.
 5. Review the diff for real logs, identities, tokens, model answers from private systems and generated reports. Exclude them.
 
-CI checks Python 3.10 and 3.14 on Linux and Windows. The Node smoke test uses built-in modules. Browser automation uses the runner's Chrome installation. The distributed CLI requires Python alone.
+CI is configured for Python 3.10 through 3.14 on Linux and 3.10 and 3.14 on Windows. The Node smoke test uses built-in modules. Browser automation uses the runner's Chrome installation. The distributed CLI requires Python alone.
 
 ## New benchmark cases
 

@@ -53,3 +53,11 @@ A reproducible comparison is to keep the answers fixed and swap one artifact whi
 ## Resource and trust limitations
 
 JSON is parsed in memory. The dashboard limits imported JSON to 32 MB and renders 20 cases per page. Large comparisons may exceed the viewer cap. Output contains full case identifiers, findings and the previous result. No assertion about correctness is made for edited exports. SARIF output describes assessment quality, has no source-file locations and is not an importer or a guarantee of platform-specific compatibility.
+
+## Paired comparisons in 0.2.0rc2
+
+The comparison contains a new `paired` object. Partition the expected case IDs by whether each passed at baseline and now. The four mutually exclusive counts are `both_pass`, `lost`, `gained` and `neither_pass`. They sum to `expected`. Compute `delta_pp` as 100 × (gained − lost) / expected, rounded to six decimals. An omitted answer remains in the denominator. Unexpected IDs are counted separately as `extra_before` and `extra_after`. They still fail and still affect the existing change lists and detection statistics. A newly introduced extra ID can cause a regression without changing the paired pass rate.
+
+The dashboard checks counts and the recorded summary statistics against exported rows, including the baseline if present. Legacy files can lack optional metrics. Rounded rates allow half a unit at the sixth decimal place plus floating point tolerance. A consistent set of edited rows could pass these checks. The review command recomputes results from original inputs and compares the parsed JSON recursively. Object order and whitespace are immaterial. Array order matters. JSON numbers 1 and 1.0 compare equally, while true and 1 are different. The saved JSON limit is 32,000,000 bytes. Oversize exports can be generated but cannot be reimported by this viewer or verifier.
+
+The command `review.py` returns 0 for a completed operation or a cancelled file picker and 2 for invalid inputs, verification differences or file errors. The command `bench.py` retains its assessment-based exit codes. The synthetic demo adds a marker to its output. Reproduce it using the same demo option. Use the original evaluator version to reproduce older results.

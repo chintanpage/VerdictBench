@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased / 0.2.0 release candidate
+## 0.2.0rc2 / Unreleased
+
+- Windows menu and standard-library review workflow for HTML, JSON and SARIF.
+- Reviewer-controlled assessor packet preparation and saved JSON reproduction.
+- Expected-case paired pass counts and percentage-point change. Scoring rules and bench.py exit codes remain unchanged.
+- Current and baseline evidence shown together. The viewer checks reported metrics, comparison groups and paired counts against the rows.
+- New tests for omitted answers, extra cases, mismatched results and packet contents. Reviewer guide in RESEARCH.md.
+
+## 0.2.0rc1
 
 - Optional exact SHA-256 checks over reviewer-defined text artifacts. Missing and changed artifacts have different verdicts.
 - A three-case evidence control and a 36-case synthetic comparison suite with 48 records.

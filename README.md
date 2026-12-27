@@ -1,25 +1,27 @@
 # VerdictBench
 
 **Offline evaluation of structured AI cybersecurity assessments**  
-0.2.0rc1 / Development candidate / Python 3.10+ / [MIT](LICENSE)
+0.2.0rc2 / Release candidate / Python 3.10+ / [MIT](LICENSE)
 
 Two reports can list the same number of findings and disagree on every affected case. VerdictBench compares each answer with a reviewer-controlled key, checks cited evidence and shows exactly which cases changed between reports. Use it to evaluate an assessor without giving it the answer key or connecting the evaluator to a target.
 
-[Quick start](#quick-start) / [Scoring contract](ARCHITECTURE.md) / [Contributing](CONTRIBUTING.md) / [Security](SECURITY.md) / [Changes](CHANGELOG.md)
+[Quick start](#quick-start) / [Research workflow](RESEARCH.md) / [Scoring contract](ARCHITECTURE.md) / [Contributing](CONTRIBUTING.md) / [Security](SECURITY.md) / [Changes](CHANGELOG.md)
 
 ![Chromium screenshot of the synthetic 36-case benchmark showing pass counts, precision, recall, F1 and the case explorer](dashboard.png)
 
 ## Quick start
 
-Download the [development branch ZIP](https://github.com/chintantaylor/VerdictBench/archive/refs/heads/dev-evidence.zip) and extract it. From the extracted directory, run one command.
+Extract the release candidate to its own folder. **Windows users** can double-click **Start-VerdictBench.cmd** and press **1**. Use **2** to review your own files or verify a saved result, **3** for Python tests and **4** to prepare an assessor packet. File dialogs need Python with Tk support. All commands work without pip dependencies, model accounts or network services.
+
+For macOS, Linux or Windows terminals, run this command in the extracted folder. Use `python3` or `py -3` if appropriate.
 
 ```sh
-python demo.py
+python review.py --demo --open
 ```
 
-On Linux use `python3` if needed. On Windows the launcher alternative is `py -3 demo.py`. There are no pip dependencies, model accounts or network services. For a Git checkout use `git clone --branch dev-evidence --single-branch https://github.com/chintantaylor/VerdictBench.git`.
+The command creates a fresh folder with **review.html**, **result.json** and **candidate.sarif**. The first two include the baseline comparison. SARIF describes the candidate alone. For just an HTML file, use `python demo.py`.
 
-Open the HTML file printed by the command. It contains both scored reports. Select **2 regressed**, then **Inspect** on **sharing-review**. Both assessments call it fixed. Only one cites the after record. Select **Reset** and **4 missed findings** to examine false negatives. Use the export buttons to save the complete comparison as JSON or standalone HTML.
+In the browser, look for **Synthetic demonstration**. It contains both scored reports. Select **2 regressed**, then **Inspect** on **sharing-review**. Both assessments call it fixed. Only one cites the after record. Select **Reset** and **4 missed findings** to examine false negatives. Use the export buttons to save the complete comparison as JSON or standalone HTML.
 
 ## Reproduce the benchmark
 
@@ -36,13 +38,23 @@ The 36 fictional cases cover access reviews, recovery, audit logging, privacy, r
 | F1 | 60.0% | 72.7% |
 | Unsupported fixes | 3 | 3 |
 
-The candidate recovers four cases and regresses on two. The evaluator itself should pass its tests while the deliberately flawed assessment receives **FAIL**.
+Of the 36 expected cases, 24 pass both times, four gain a pass, two lose a pass and six pass neither time. The pass rate rises by 5.56 percentage points. The evaluator itself should pass its tests while the deliberately flawed assessment receives **FAIL**.
 
 ```sh
 python bench.py suite-key.json suite-candidate.json --evidence suite-bundle.json --baseline suite-baseline.json --html comparison.html --json
 ```
 
 The CLI prints JSON and writes a new HTML file. Choose an unused filename. To save JSON directly, redirect stdout in a UTF-8 shell or use the dashboard. The standalone **dashboard.html** opens result JSON, not raw assessment inputs.
+
+## Reproduce a saved result
+
+Use the demo folder name printed on your computer in place of `VerdictBench-EXAMPLE`.
+
+```sh
+python review.py --demo --verify VerdictBench-EXAMPLE/result.json
+```
+
+A match means a fresh calculation produced the same JSON values. Verification can succeed for an assessment with a FAIL verdict. Use `bench.py` to gate a build on assessment quality. Use `review.py` to check whether a report can be reproduced. See the [research workflow](RESEARCH.md) for your own files.
 
 ## Run negative controls
 
@@ -74,6 +86,6 @@ The first applicable verdict above wins across rows. Exit codes are 0 for all pa
 
 Run `python -m unittest discover -v`. Contributor checks also use Node and Chromium. See [verification instructions](CONTRIBUTING.md) and [the workflow](.github/workflows/checks.yml).
 
-A digest match cannot prove authorship, chronology or a real remediation. A copied public key can produce a passing report. Confidence scores measure state correctness only. The dashboard reads evaluated data and cannot attest that exported metrics were left intact. Never open an untrusted HTML report. See [architecture and metrics](ARCHITECTURE.md) for denominators, resource limits and comparison rules.
+A digest match cannot prove authorship, chronology or a real remediation. A copied public key can produce a passing report. Confidence scores measure state correctness only. The dashboard checks recorded summaries against rows. Only a fresh evaluation with independent inputs can check the saved rows. Never open an untrusted HTML report. See [architecture and metrics](ARCHITECTURE.md) for denominators, resource limits and comparison rules.
 
 This project performs no scanning, exploitation or autonomous testing.

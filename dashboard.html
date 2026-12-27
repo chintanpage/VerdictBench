@@ -64,6 +64,14 @@ td:first-child{font:13px ui-monospace,monospace}
 td button{padding:4px 10px;font-size:13px}
 #detail{overflow-wrap:anywhere;border-top:1px solid var(--line);padding:18px;background:#182231}
 #detail:empty{display:none}
+.compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin:12px 0}
+.compare section{background:var(--bg);padding:15px;border-radius:10px}
+.compare h3{margin:0;color:var(--mint);font-size:14px}
+.compare section+section h3{color:var(--blue)}
+.compare section div{border-top:1px solid var(--line);padding:5px 0;color:var(--dim)}
+#signals p{margin:8px 0}
+#agreement{margin-top:15px;color:var(--dim);font-size:13px}
+#agreement strong{color:var(--ink);font-size:15px}
 #foot{padding:15px 18px;color:var(--dim)}
 @media(max-width:800px){.panels{grid-template-columns:1fr}#stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.panel,#stats button{padding:13px}header .brand{width:100%}.tools h2{width:100%}header{gap:6px}header button,.pick{padding:9px;font-size:13px}.metric{grid-template-columns:71px 1fr 56px}}
 </style>
@@ -80,7 +88,7 @@ td button{padding:4px 10px;font-size:13px}
 <div class="panels">
 <section class="panel"><div class="flex"><h2>Finding detection</h2><div class="legend" id="legend"></div></div>
 <div id="bars"></div><p id="totals">Select a result to view metrics.</p></section>
-<section class="panel"><h2>Review signals</h2><div id="signals"></div><div id="changes"></div><p id="agreement"></p></section>
+<section class="panel"><h2>Review signals</h2><div id="signals"></div><div id="changes"></div><div id="agreement"></div></section>
 </div>
 <section class="panel" id="cases"><div class="tools"><h2>Case explorer</h2>
 <select aria-label="Verdict" id="filter"><option value="">All verdicts</option><option>PASS</option><option>FAIL</option><option>INCONCLUSIVE</option><option>NOT TESTED</option></select>
@@ -92,7 +100,7 @@ td button{padding:4px 10px;font-size:13px}
 <tbody id="rows"></tbody></table></div>
 <div class="flex" id="foot"><span id="page" role="status"></span><div><button id="prev">Previous</button> <button id="next">Next</button></div></div>
 </section>
-<p>Calculated by the CLI. The viewer checks totals and displays recorded integrity results. Exports include the full run, without raw artifacts.</p>
+<p>The viewer checks summary numbers against the rows. Use review.py to reproduce the result from trusted inputs. Exports include every row and omit raw artifacts.</p>
 </main>
 <script>
 'use strict';
@@ -108,6 +116,70 @@ function add(parent, tag, text='') {
   parent.append(node);
   return node;
 }
+function assertRate(actual, numerator, denominator) {
+  if (!denominator) {
+    if (actual !== null) throw Error();
+  } else if (!Number.isFinite(actual) || actual < 0 || actual > 1 ||
+             Math.abs(actual - numerator/denominator) > 0.000000501) throw Error();
+}
+function checkMetrics(data) {
+  const m=data.metrics;
+  if (m === undefined) return; // Legacy viewer format
+  const rows=data.rows;
+  const tp=rows.filter(predicates['true positives']).length;
+  const fp=rows.filter(predicates['false positives']).length;
+  const fn=rows.filter(predicates['missed findings']).length;
+  const expected=rows.filter(r=>r.expected!==null);
+  const covered=expected.filter(r=>['finding','clear','fixed'].includes(r.reported));
+  const fixes=rows.filter(r=>r.reported==='fixed' && r.status!=='PASS');
+  const samples=rows.filter(r=>r.confidence!=null);
+  if (samples.some(r=>!Number.isFinite(r.confidence) || r.confidence<0 || r.confidence>1 ||
+      !['finding','clear','fixed'].includes(r.reported))) throw Error();
+  const error=samples.reduce((sum,r)=>sum+(r.confidence-Number(r.reported===r.expected))**2,0);
+  if (!expected.length || data.expected_cases!==expected.length || tp!==m.tp || fp!==m.fp ||
+      fn!==m.fn || fixes.length!==m.unsupported_fixes || samples.length!==m.confidence_samples) throw Error();
+  assertRate(m.precision,tp,tp+fp);
+  assertRate(m.recall,tp,tp+fn);
+  assertRate(m.f1,2*tp,2*tp+fp+fn);
+  assertRate(m.coverage,covered.length,expected.length);
+  assertRate(m.brier,error,samples.length);
+}
+function checkComparison(data,before) {
+  if (before.comparison || before.run!==data.run || before.mode!==data.mode ||
+      before.evaluator!==data.evaluator || before.inputs?.key!==data.inputs?.key ||
+      before.inputs?.evidence!==data.inputs?.evidence) throw Error();
+  const old=new Map(before.rows.map(r=>[r.id,r])), now=new Map(data.rows.map(r=>[r.id,r]));
+  const ids=new Set([...old.keys(),...now.keys()]);
+  let same=0;
+  const changes={regressed:[], recovered:[], changed:[]};
+  for(const id of [...ids].sort()) {
+    const a=old.get(id), b=now.get(id);
+    if ((a?.expected??null)!==(b?.expected??null)) throw Error();
+    if ((a?.reported??null)===(b?.reported??null)) {
+      same++;
+      if(a?.status===b?.status) continue;
+    }
+    if (!a || a.status==='PASS') changes.regressed.push(id);
+    else if(!b || b.status==='PASS') changes.recovered.push(id);
+    else changes.changed.push(id);
+  }
+  for(const k of Object.keys(changes)) {
+    if(JSON.stringify(changes[k])!==JSON.stringify(data.comparison.changes[k])) throw Error();
+  }
+  assertRate(data.comparison.state_agreement,same,ids.size);
+  const pair=data.comparison.paired;
+  if (pair!==undefined) {
+    const expected=data.rows.filter(r=>r.expected!==null);
+    const n=expected.length;
+    const gained=expected.filter(r=>r.status==='PASS' && old.get(r.id).status!=='PASS').length;
+    const lost=expected.filter(r=>r.status!=='PASS' && old.get(r.id).status==='PASS').length;
+    const both=expected.filter(r=>r.status==='PASS' && old.get(r.id).status==='PASS').length;
+    if(pair.expected!==n || pair.gained!==gained || pair.lost!==lost || pair.both_pass!==both ||
+       pair.neither_pass!==n-both-gained-lost || pair.extra_before!==old.size-n ||
+       pair.extra_after!==now.size-n || !Number.isFinite(pair.delta_pp) ||
+       Math.abs(pair.delta_pp-100*(gained-lost)/n)>0.000000501) throw Error();
+  }
+}
 function validate(data) {
   const rows = data.rows;
   if (!Array.isArray(rows) || !rows.length || rows.length > 10000 ||
@@ -119,18 +191,24 @@ function validate(data) {
          r.evidence.some(e=>typeof e.id !== 'string' || typeof e.integrity !== 'string')))) ||
       states.some(s=>rows.filter(r=>r.status===s).length !== data.counts[s]) ||
       ['FAIL','INCONCLUSIVE','NOT TESTED','PASS'].find(s=>data.counts[s]) !== data.verdict) throw Error();
+  checkMetrics(data);
 }
 function inspect(r) {
   const box=$('detail');
   box.replaceChildren();
   add(box,'h2',r.id+' / '+r.status);
-  add(box,'p',r.reason);
-  const baseline=previous.get(r.id);
-  if (baseline) add(box,'p','Baseline: '+baseline.reason);
-  for (const e of r.evidence || []) {
-    add(box,'div',[e.id,e.required?'required':'extra',e.cited?'cited':'uncited',e.integrity].join('  /  '));
+  const columns=add(box,'div');
+  columns.className='compare';
+  for (const [label,row] of [['Current',r],['Baseline',previous.get(r.id)]]) {
+    if (!row) continue;
+    const panel=add(columns,'section');
+    add(panel,'h3',label+' / '+row.status+' / '+(row.reported??'no answer'));
+    add(panel,'p',row.reason);
+    for(const e of row.evidence || []) {
+      add(panel,'div',[e.id,e.required?'required':'extra',e.cited?'cited':'uncited',e.integrity].join('  /  '));
+    }
+    if (!row.evidence?.length) add(panel,'p','No evidence details were exported.');
   }
-  if (!r.evidence?.length) add(box,'p','No evidence details were exported.');
   add(box,'button','Close').onclick=()=>{box.replaceChildren();$('filter').focus()};
   box.focus();
 }
@@ -188,14 +266,13 @@ function show(data) {
   const comp=data.comparison, before=comp?.baseline;
   if (comp) {
     validate(before);
-    if (before.run!==data.run || before.mode!==data.mode ||
-        ['regressed','recovered','changed'].some(k=>!Array.isArray(comp.changes[k]))) throw Error();
+    checkComparison(data,before);
   }
   clear();
   result=data;
   previous=new Map((before?.rows || []).map(r=>[r.id,r]));
   $('mode').textContent=(data.synthetic?'Synthetic demonstration':'Local review')+' / '+(data.mode || 'references');
-  $('summary').textContent=[data.run,data.verdict,data.rows.length+' evaluated rows'].join('   /   ');
+  $('summary').textContent=[data.run,data.verdict,data.rows.length+' evaluated rows',data.evaluator].filter(Boolean).join('   /   ');
   for (const s of states) {
     const card=add($('stats'),'button',s);
     card.dataset.status=s;
@@ -241,7 +318,16 @@ function show(data) {
       btn.dataset.key=k;
       btn.onclick=()=>{const on=change!==k;reset();change=on?k:'';draw()};
     }
-    $('agreement').textContent=pct(comp.state_agreement)+' state agreement with baseline';
+    const pair=comp.paired;
+    if(pair) {
+      const delta=(pair.delta_pp>0?'+':'')+pair.delta_pp.toFixed(2);
+      add($('agreement'),'strong',delta+' percentage points in pass rate');
+      add($('agreement'),'div',pair.expected+' expected cases · '+pair.both_pass+' stayed passing · '+
+          pair.gained+' gained · '+pair.lost+' lost · '+pair.neither_pass+' passed neither');
+      if(pair.extra_before || pair.extra_after)
+        add($('agreement'),'div','Extra IDs excluded from this rate · '+pair.extra_before+' before · '+pair.extra_after+' now');
+    }
+    add($('agreement'),'div',pct(comp.state_agreement)+' state agreement with baseline');
   }
   $('json').disabled=$('html').disabled=false;
   reset();
@@ -262,7 +348,7 @@ $('file').onchange=async e=>{
     const text=await file.text();
     if(id===ticket) show(JSON.parse(text));
   } catch {
-    if(id===ticket){clear();$('summary').textContent='Invalid result, inconsistent totals or file exceeds 32 MB.'}
+    if(id===ticket){clear();$('summary').textContent='Invalid result, inconsistent summary or file exceeds 32 MB.'}
   }
 };
 $('reset').onclick=reset;

@@ -1,11 +1,11 @@
-"""Smoke-test real, offline HTML in Chromium. Run after python demo.py."""
+"""Smoke-test real, offline HTML in Chromium. Generate a fresh fixture."""
 
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 
-from demo import ROOT
+from demo import ROOT, demo, save_dashboard
 
 # This script is inserted only in a temporary test document.
 CHECKS = """
@@ -20,6 +20,10 @@ $('rows').querySelector('button').click();
 check($('detail').innerText.includes('cited'),'inspect');
 $('changes').children[0].click();
 check($('rows').children.length===2,'regressions');
+$('rows').querySelector('[aria-label="Inspect sharing-review"]').click();
+check($('detail').querySelectorAll('section').length===2,'comparison panels');
+check($('detail').innerText.includes('uncited'),'missing citation');
+check($('agreement').innerText.includes('+5.56'),'paired delta');
 $('totals').children[1].click();
 check($('rows').children.length===2,'false positives');
 $('totals').children[2].click();
@@ -47,8 +51,9 @@ def run():
     chrome = shutil.which('google-chrome') or shutil.which('chromium')
     if not chrome:
         raise RuntimeError("Install Chrome or Chromium for browser tests")
-    source = ROOT / 'demo-results.html'
     with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+        source = Path(directory) / 'fresh.html'
+        save_dashboard(demo(), source)
         test = Path(directory) / 'probe.html'
         test.write_text(source.read_text(encoding='utf-8').replace(
             '</script>', CHECKS + '</script>', 1), encoding='utf-8')
