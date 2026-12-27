@@ -1,0 +1,26 @@
+name: Copy existing Git history
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/copy-history.yml']
+permissions:
+  contents: write
+jobs:
+  copy:
+    if: github.repository == 'chintanpage/VerdictBench'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+      - name: Fetch public history and create only new refs
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags https://github.com/chintantaylor/VerdictBench.git refs/heads/main:refs/import/main refs/heads/dev-evidence:refs/import/dev-evidence
+          test "$(git rev-parse refs/import/main)" = "6928ecc5f4e58cedbbb57d1d28320ebc793a8bd734c1a66aee09a1d2727206a5"
+          test "$(git rev-parse refs/import/dev-evidence)" = "4c948008742da3418339716e143d2edbd854ce0689657119c30ef9dcd674872f"
+          git push --atomic --force-with-lease=refs/heads/archive/chintantaylor/main: --force-with-lease=refs/heads/dev-evidence: origin refs/import/main:refs/heads/archive/chintantaylor/main refs/import/dev-evidence:refs/heads/dev-evidence
+          test "$(git ls-remote origin refs/heads/archive/chintantaylor/main | cut -f1)" = "6928ecc5f4e58cedbbb57d1d28320ebc793a8bd734c1a66aee09a1d2727206a5"
+          test "$(git ls-remote origin refs/heads/dev-evidence | cut -f1)" = "4c948008742da3418339716e143d2edbd854ce0689657119c30ef9dcd674872f"
