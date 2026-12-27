@@ -1,4 +1,4 @@
-name: Copy existing Git history
+name: Import reviewed branch history
 on:
   push:
     branches: [main]
@@ -18,9 +18,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Match the reviewed CI definition already present on main.
           git fetch --no-tags https://github.com/chintantaylor/VerdictBench.git refs/heads/main:refs/import/main refs/heads/dev-evidence:refs/import/dev-evidence
           test "$(git rev-parse refs/import/main)" = "6928ecc5f4e58cedbbb57d1d28320ebc793a8bd734c1a66aee09a1d2727206a5"
           test "$(git rev-parse refs/import/dev-evidence)" = "4c948008742da3418339716e143d2edbd854ce0689657119c30ef9dcd674872f"
+          git diff --exit-code HEAD refs/import/dev-evidence -- .github/workflows/checks.yml
           git push --atomic --force-with-lease=refs/heads/archive/chintantaylor/main: --force-with-lease=refs/heads/dev-evidence: origin refs/import/main:refs/heads/archive/chintantaylor/main refs/import/dev-evidence:refs/heads/dev-evidence
           test "$(git ls-remote origin refs/heads/archive/chintantaylor/main | cut -f1)" = "6928ecc5f4e58cedbbb57d1d28320ebc793a8bd734c1a66aee09a1d2727206a5"
           test "$(git ls-remote origin refs/heads/dev-evidence | cut -f1)" = "4c948008742da3418339716e143d2edbd854ce0689657119c30ef9dcd674872f"
